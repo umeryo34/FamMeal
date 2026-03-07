@@ -9,7 +9,7 @@ import Foundation
 import FirebaseFirestore
 
 struct MealRequest: Codable, Identifiable {
-    @DocumentID var id: String?
+    var id: String? // @DocumentIDを削除して通常のプロパティに
     var familyId: String
     var userId: String
     var date: String // "2026-03-03" 形式
@@ -18,7 +18,7 @@ struct MealRequest: Codable, Identifiable {
     var createdAt: Timestamp
     var updatedAt: Timestamp
     
-    enum MealStatus: String, Codable {
+    enum MealStatus: String, Codable, Equatable {
         case need = "need"
         case noNeed = "no_need"
     }
@@ -44,9 +44,22 @@ struct MealRequest: Codable, Identifiable {
     }
 }
 
+extension MealRequest: Equatable {
+    static func == (lhs: MealRequest, rhs: MealRequest) -> Bool {
+        return lhs.id == rhs.id &&
+               lhs.familyId == rhs.familyId &&
+               lhs.userId == rhs.userId &&
+               lhs.date == rhs.date &&
+               lhs.mealStatus == rhs.mealStatus &&
+               lhs.returnTime == rhs.returnTime &&
+               lhs.createdAt.dateValue() == rhs.createdAt.dateValue() &&
+               lhs.updatedAt.dateValue() == rhs.updatedAt.dateValue()
+    }
+}
+
 // ユーザー情報
-struct User: Codable {
-    @DocumentID var id: String?
+struct User: Codable, Identifiable {
+    var id: String // Identifiableに準拠するため非オプショナルに
     var familyId: String? // オプショナル：後から設定可能
     var name: String
     var role: UserRole? // オプショナル：後から設定可能
@@ -58,7 +71,7 @@ struct User: Codable {
     }
     
     init(
-        id: String? = nil,
+        id: String,
         familyId: String? = nil,
         name: String,
         role: UserRole? = nil,
@@ -68,6 +81,23 @@ struct User: Codable {
         self.familyId = familyId
         self.name = name
         self.role = role
+        self.createdAt = createdAt
+    }
+}
+
+// 家族情報
+struct Family: Codable {
+    var id: String?
+    var familyName: String
+    var createdAt: Timestamp
+    
+    init(
+        id: String? = nil,
+        familyName: String,
+        createdAt: Timestamp = Timestamp()
+    ) {
+        self.id = id
+        self.familyName = familyName
         self.createdAt = createdAt
     }
 }

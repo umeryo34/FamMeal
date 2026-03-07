@@ -64,11 +64,17 @@ class FirestoreService {
             .document(documentId)
             .getDocument()
         
-        guard let data = document.data() else {
+        guard document.exists,
+              let data = document.data() else {
             return nil
         }
         
-        return try Firestore.Decoder().decode(MealRequest.self, from: data)
+        // @DocumentIDを手動で設定してからデコード
+        var mealRequestData = data
+        mealRequestData["id"] = document.documentID
+        
+        let decoder = Firestore.Decoder()
+        return try decoder.decode(MealRequest.self, from: mealRequestData)
     }
     
     /// リアルタイム監視リスナーを設定
@@ -89,13 +95,19 @@ class FirestoreService {
                 }
                 
                 guard let document = documentSnapshot,
+                      document.exists,
                       let data = document.data() else {
                     onUpdate(nil)
                     return
                 }
                 
                 do {
-                    let mealRequest = try Firestore.Decoder().decode(MealRequest.self, from: data)
+                    // @DocumentIDを手動で設定してからデコード
+                    var mealRequestData = data
+                    mealRequestData["id"] = document.documentID
+                    
+                    let decoder = Firestore.Decoder()
+                    let mealRequest = try decoder.decode(MealRequest.self, from: mealRequestData)
                     onUpdate(mealRequest)
                 } catch {
                     print("Error decoding meal request: \(error)")
@@ -112,23 +124,96 @@ class FirestoreService {
             .document(userId)
             .getDocument()
         
-        guard let data = document.data() else {
+        guard document.exists,
+              let data = document.data() else {
             return nil
         }
         
-        return try Firestore.Decoder().decode(User.self, from: data)
+        // idを手動で設定してからデコード
+        var userData = data
+        let userId = document.documentID
+        userData["id"] = userId
+        
+        let decoder = Firestore.Decoder()
+        var user = try decoder.decode(User.self, from: userData)
+        // idがnilの場合はdocumentIDを設定
+        if user.id.isEmpty {
+            user.id = userId
+        }
+        return user
+    }
+    
+    /// 家族情報を取得
+    func getFamily(familyId: String) async throws -> Family? {
+        let document = try await db.collection("families")
+            .document(familyId)
+            .getDocument()
+        
+        guard document.exists,
+              let data = document.data() else {
+            return nil
+        }
+        
+        // idを手動で設定してからデコード
+        var familyData = data
+        familyData["id"] = document.documentID
+        
+        let decoder = Firestore.Decoder()
+        return try decoder.decode(Family.self, from: familyData)
+    }
+    
+    /// 家族メンバーを取得
+    func getFamilyMembers(familyId: String) async throws -> [User] {
+        let snapshot = try await db.collection("users")
+            .whereField("familyId", isEqualTo: familyId)
+            .getDocuments()
+        
+        var members: [User] = []
+        
+        for document in snapshot.documents {
+            guard let data = document.data() as? [String: Any] else {
+                continue
+            }
+            
+            // idを手動で設定してからデコード
+            var userData = data
+            let userId = document.documentID
+            userData["id"] = userId
+            
+            let decoder = Firestore.Decoder()
+            if var user = try? decoder.decode(User.self, from: userData) {
+                // idが空の場合はdocumentIDを設定
+                if user.id.isEmpty {
+                    user.id = userId
+                }
+                members.append(user)
+            }
+        }
+        
+        // 役割でソート（親が先、その後名前順）
+        members.sort { user1, user2 in
+            if user1.role == .parent && user2.role != .parent {
+                return true
+            } else if user1.role != .parent && user2.role == .parent {
+                return false
+            } else {
+                return user1.name < user2.name
+            }
+        }
+        
+        return members
     }
     
     /// ユーザー情報を保存
     func saveUser(_ user: User) async throws {
-        guard let userId = user.id else {
+        guard !user.id.isEmpty else {
             throw NSError(domain: "FirestoreService", code: -1, userInfo: [NSLocalizedDescriptionKey: "User ID is required"])
         }
         
         let data = try Firestore.Encoder().encode(user)
         
         try await db.collection("users")
-            .document(userId)
+            .document(user.id)
             .setData(data, merge: true)
     }
 }
