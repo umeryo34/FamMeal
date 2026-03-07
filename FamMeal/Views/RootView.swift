@@ -15,12 +15,7 @@ struct RootView: View {
     var body: some View {
         Group {
             if authViewModel.isAuthenticated {
-                // 家族グループが設定されているか確認
-                if mealViewModel.currentUser?.familyId != nil {
-                    HomeView()
-                } else {
-                    FamilySetupView()
-                }
+                MainTabView()
             } else {
                 LoginView()
             }

@@ -14,6 +14,7 @@ import Combine
 class MealViewModel: ObservableObject {
     @Published var mealRequest: MealRequest?
     @Published var currentUser: User?
+    @Published var currentFamily: Family?
     @Published var isLoading = false
     @Published var errorMessage: String?
     
@@ -50,6 +51,13 @@ class MealViewModel: ObservableObject {
         
         do {
             currentUser = try await firestoreService.getUser(userId: userId)
+            
+            // 家族情報も読み込む
+            if let familyId = currentUser?.familyId {
+                currentFamily = try await firestoreService.getFamily(familyId: familyId)
+            } else {
+                currentFamily = nil
+            }
         } catch {
             errorMessage = "ユーザー情報の読み込みに失敗しました: \(error.localizedDescription)"
             print("Error loading user: \(error)")
